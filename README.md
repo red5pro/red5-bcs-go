@@ -106,10 +106,6 @@ subscriberToken, err := client.GetConferenceToken(
 
 Pass the generated token to Red5 Conference SDK and API endpoints as an authorization bearer token.
 
-## Security Best Practices
-
-⚠️ **IMPORTANT:** Never expose your master key and master secret in client-side code!
-
 ### Recommended Setup:
 
 1. Store credentials in environment variables:
