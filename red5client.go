@@ -216,6 +216,40 @@ func (c *Red5Client) createConferenceToken(uid, roomID, role, pubnubToken string
 	return signedToken, nil
 }
 
+// GetChatToken generates a chat token for the given user and channel
+func (c *Red5Client) GetChatToken(userID, channelID string, read, write bool, ttlMinutes int) (string, error) {
+	if userID == "" {
+		return "", errors.New("userId is required")
+	}
+	if channelID == "" {
+		return "", errors.New("channelId is required")
+	}
+
+	fmt.Println("Generating chat token...")
+
+	// Create token request with specified permissions
+	res, _, err := c.pubnub.GrantToken().
+		TTL(ttlMinutes).
+		AuthorizedUUID(userID).
+		Channels(map[string]pubnub.ChannelPermissions{
+			channelID: {
+				Read:  read,
+				Write: write,
+			},
+			channelID + "-pnpres": {
+				Read:  read,
+				Write: write,
+			},
+		}).
+		Execute()
+
+	if err != nil {
+		return "", fmt.Errorf("failed to generate chat token: %w", err)
+	}
+
+	return res.Data.Token, nil
+}
+
 // GetConferenceToken generates a conference token for the given user and room
 func (c *Red5Client) GetConferenceToken(userID, roomID, role string, expirationMinutes int) (string, error) {
 	if userID == "" {

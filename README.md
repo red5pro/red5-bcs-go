@@ -1,6 +1,6 @@
 # Red5 Go Backend SDK
 
-Red5 Go Backend SDK allows you to generate conference tokens for different user roles in your Red5 video conferencing application.
+Red5 Go Backend SDK allows you to generate conference tokens for different user roles in your Red5 video conferencing application and generate chat tokens for chat authentication.
 
 ## Installation
 
@@ -11,6 +11,7 @@ go get github.com/red5pro/red5-bcs-go
 ## Features
 
 - 🔐 Secure conference token generation with multiple user role support
+- 🔐 Secure chat token generation for sending/receiving messages from channels
 
 ## Quick Start
 
@@ -42,6 +43,20 @@ func main() {
 
 	// Use this token in red5 frontend conference sdk.
 	fmt.Println(conferenceToken)
+
+	// Generate chat token
+	userID := "someUserId"
+	channelID := "someChannelId"
+	allowRead := true
+	allowWrite := true
+	ttlMinutes := 60
+
+	chatToken, err := client.GetChatToken(userID, channelID, allowRead, allowWrite, ttlMinutes)
+	if err != nil {
+		log.Fatalf("Failed to generate chat token: %v", err)
+	}
+
+	fmt.Println(chatToken)
 }
 ```
 
@@ -102,6 +117,59 @@ subscriberToken, err := client.GetConferenceToken(
 )
 ```
 
+### `GetChatToken(userId, channelId string, read, write bool, ttlMinutes int) (string, error)`
+
+Generates a secure chat token for authenticating users to send and receive messages in specific channels.
+
+**Parameters:**
+
+- `userId` (string, required) - Unique identifier for the user requesting chat access
+- `channelId` (string, required) - Chat channel identifier the user wants to join
+- `read` (bool, required) - Grant read permission (receive messages)
+- `write` (bool, required) - Grant write permission (send messages)
+- `ttlMinutes` (int, required) - Token validity duration in minutes
+
+**Returns:**
+
+A token string that grants access to:
+- The specified channel with read/write permissions
+
+**Example:**
+
+```go
+client, err := red5bcs.NewRed5Client(masterKey, masterSecret)
+if err != nil {
+	log.Fatal(err)
+}
+
+// Full access token (read and write) with 1-hour expiration
+fullAccessToken, err := client.GetChatToken(
+	"user123",
+	"chat-room-1",
+	true,
+	true,
+	60,
+)
+
+// Read-only token (viewer can only receive messages)
+readOnlyToken, err := client.GetChatToken(
+	"viewer456",
+	"chat-room-1",
+	true,
+	false,
+	30,
+)
+
+// Write-only token (user can only send messages)
+writeOnlyToken, err := client.GetChatToken(
+	"sender789",
+	"chat-room-1",
+	false,
+	true,
+	120,
+)
+```
+
 ## Using the Token
 
 Pass the generated token to Red5 Conference SDK and API endpoints as an authorization bearer token.
@@ -157,6 +225,38 @@ http.HandleFunc("/api/generate-token", func(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"token":   token,
+	})
+})
+
+http.HandleFunc("/api/get-chat-token", func(w http.ResponseWriter, r *http.Request) {
+	// Add your authentication/authorization logic here
+
+	var req struct {
+		UserID     string `json:"userId"`
+		ChannelID  string `json:"channelId"`
+		Read       bool   `json:"read"`
+		Write      bool   `json:"write"`
+		TTLMinutes int    `json:"ttlMinutes"`
+	}
+
+	json.NewDecoder(r.Body).Decode(&req)
+
+	token, err := client.GetChatToken(
+		req.UserID,
+		req.ChannelID,
+		req.Read,
+		req.Write,
+		req.TTLMinutes,
+	)
+
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"token":   token,
